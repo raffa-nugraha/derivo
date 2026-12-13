@@ -29,10 +29,10 @@ Building custom object detection models typically hits two immediate bottlenecks
 ![Derivo Workspace Setup View](docs/screenshots/01-setup.png)
 
 ### 02 — Interactive Annotation Studio & Analytics
-![Derivo Interactive Annotation Studio](docs/screenshots/02-studio.jpg)
+![Derivo Interactive Annotation Studio](docs/screenshots/02-studio.png)
 
 ### 03 — Export Dataset Modal
-![Derivo Export Dataset Modal](docs/screenshots/03-export.jpg)
+![Derivo Export Dataset Modal](docs/screenshots/03-export.png)
 
 ---
 
