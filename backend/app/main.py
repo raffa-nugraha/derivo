@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_NAME, MODEL_NAME, TEMP_SESSIONS_DIR
-from app.routers import inference, sessions
+from app.routers import export, inference, sessions
 from app.services.yolo_service import yolo_service
 
 
@@ -39,6 +39,7 @@ app.mount(
 
 app.include_router(sessions.router)
 app.include_router(inference.router)
+app.include_router(export.router)
 
 
 @app.get("/api/health")

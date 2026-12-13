@@ -2,6 +2,7 @@
 
 import type {
   AutoLabelResponse,
+  ExportRequest,
   HealthResponse,
   InferenceResolution,
   SampleDatasetInfo,
@@ -151,4 +152,29 @@ export async function runAutoLabel(
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ classes, imgsz }),
   })
+}
+
+export async function exportDataset(
+  sessionId: string,
+  payload: ExportRequest,
+): Promise<Blob> {
+  let response: Response
+  try {
+    response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/zip, application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    throw new Error('Unable to reach the Derivo backend. Verify FastAPI is running on port 8000.')
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractApiError(response))
+  }
+
+  return response.blob()
 }

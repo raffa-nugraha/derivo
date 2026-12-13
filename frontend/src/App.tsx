@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Info, X } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getHealth,
   loadSample,
@@ -10,6 +9,7 @@ import {
 import Navbar, { type BackendConnectionStatus } from './components/Navbar'
 import ProcessingOverlay from './components/ProcessingOverlay'
 import SetupView from './components/SetupView'
+import ExportModal from './components/studio/ExportModal'
 import type {
   DetectionBox,
   HealthResponse,
@@ -18,6 +18,7 @@ import type {
   StagedDataSource,
   WorkflowStep,
 } from './types/derivo'
+import { filterDetections } from './utils/nms'
 
 const AnnotationStudio = lazy(() => import('./components/studio/AnnotationStudio'))
 
@@ -34,10 +35,12 @@ export default function App() {
   const [connectionStatus, setConnectionStatus] =
     useState<BackendConnectionStatus>('connecting')
   const [activeStep, setActiveStep] = useState<WorkflowStep>('setup')
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false)
 
-  // Shared Studio state (lifted here to share with Analytics & Export Modal in Phase 6)
+  // Shared Studio state (shared across Canvas, Analytics, and Export Modal)
   const [currentSession, setCurrentSession] = useState<SessionResponse | null>(null)
   const [annotations, setAnnotations] = useState<Record<string, DetectionBox[]>>({})
+  const [historyVersion, setHistoryVersion] = useState<number>(0)
   const [activeClasses, setActiveClasses] = useState<string[]>([])
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(
     DEFAULT_CONFIDENCE_THRESHOLD,
@@ -50,7 +53,6 @@ export default function App() {
   const [processingState, setProcessingState] = useState<ProcessingState | null>(null)
   const [pipelineError, setPipelineError] = useState<string | null>(null)
   const [studioError, setStudioError] = useState<string | null>(null)
-  const [exportPlaceholderNotice, setExportPlaceholderNotice] = useState<boolean>(false)
 
   const applyHealthResult = useCallback((payload: HealthResponse) => {
     setHealth(payload)
@@ -88,14 +90,26 @@ export default function App() {
 
   const hasStudioResult = currentSession !== null && hasInferenceResult
 
+  // Single source of truth for client-side filtered detections across Studio, Analytics & Export
+  const filteredAnnotations = useMemo(() => {
+    if (!currentSession) return {}
+    const filtered: Record<string, DetectionBox[]> = {}
+    for (const img of currentSession.images) {
+      const rawBoxes = annotations[img.id] ?? []
+      filtered[img.id] = filterDetections(rawBoxes, confidenceThreshold, iouThreshold)
+    }
+    return filtered
+  }, [annotations, confidenceThreshold, currentSession, iouThreshold])
+
   const handleSelectStep = (step: WorkflowStep) => {
     if (step === 'export') {
       if (currentSession) {
-        setExportPlaceholderNotice(true)
+        setActiveStep('studio')
+        setIsExportModalOpen(true)
       }
       return
     }
-    setExportPlaceholderNotice(false)
+    setIsExportModalOpen(false)
     setActiveStep(step)
   }
 
@@ -108,7 +122,7 @@ export default function App() {
   const handleRunAutoLabeling = async (source: StagedDataSource) => {
     setPipelineError(null)
     setStudioError(null)
-    setExportPlaceholderNotice(false)
+    setIsExportModalOpen(false)
 
     const step1Label =
       source.kind === 'images'
@@ -140,6 +154,7 @@ export default function App() {
 
       setCurrentSession(session)
       setAnnotations(result.annotations)
+      setHistoryVersion((prev) => prev + 1)
       setActiveClasses(result.classes)
       setExcludedImageIds([])
       setHasInferenceResult(true)
@@ -160,7 +175,7 @@ export default function App() {
     if (!currentSession || activeClasses.length === 0) return
 
     setStudioError(null)
-    setExportPlaceholderNotice(false)
+    setIsExportModalOpen(false)
     setProcessingState({ phase: 2, step1Label: 'Using active session images' })
 
     try {
@@ -170,7 +185,6 @@ export default function App() {
         inferenceResolution,
       )
 
-      // Build case-insensitive lookup from class name -> updated class_id
       const classIndexByName = new Map<string, number>()
       result.classes.forEach((clsName, idx) => {
         classIndexByName.set(clsName.toLowerCase(), idx)
@@ -201,6 +215,7 @@ export default function App() {
       }
 
       setAnnotations(mergedAnnotations)
+      setHistoryVersion((prev) => prev + 1)
       setActiveClasses(result.classes)
       setHasInferenceResult(true)
       setProcessingState(null)
@@ -214,6 +229,8 @@ export default function App() {
     }
   }
 
+  const navbarActiveStep: WorkflowStep = isExportModalOpen ? 'export' : activeStep
+
   return (
     <div
       className={
@@ -223,7 +240,7 @@ export default function App() {
       }
     >
       <Navbar
-        activeStep={activeStep}
+        activeStep={navbarActiveStep}
         canAccessStudio={hasStudioResult}
         canAccessExport={currentSession !== null}
         connectionStatus={connectionStatus}
@@ -231,29 +248,6 @@ export default function App() {
         onSelectStep={handleSelectStep}
         onRetryHealth={() => void retryHealthCheck()}
       />
-
-      {/* Floating Neo-Brutalist Export Placeholder Toast (Phase 6 handoff) */}
-      {exportPlaceholderNotice ? (
-        <div
-          role="status"
-          className="fixed top-[68px] left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-[6px] bg-primary border-2 border-outline shadow-[4px_4px_0px_#09090B] text-on-primary max-w-[92vw]"
-        >
-          <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[12px] font-bold uppercase">
-              Export Dataset (.zip) modal will be enabled in Phase 6.
-            </span>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss notice"
-            onClick={() => setExportPlaceholderNotice(false)}
-            className="inline-flex items-center justify-center w-6 h-6 rounded-[4px] bg-surface-container border-2 border-outline hover:bg-surface-container-high shrink-0 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5 text-on-surface" />
-          </button>
-        </div>
-      ) : null}
 
       {activeStep === 'setup' ? (
         <SetupView
@@ -281,12 +275,15 @@ export default function App() {
             key={currentSession.session_id}
             session={currentSession}
             annotations={annotations}
+            filteredByImageId={filteredAnnotations}
+            historyVersion={historyVersion}
             activeClasses={activeClasses}
             confidenceThreshold={confidenceThreshold}
             iouThreshold={iouThreshold}
             excludedImageIds={excludedImageIds}
             isBackendReady={connectionStatus === 'ready'}
             isProcessing={processingState !== null}
+            isExportModalOpen={isExportModalOpen}
             studioError={studioError}
             onAnnotationsChange={setAnnotations}
             onActiveClassesChange={setActiveClasses}
@@ -294,10 +291,21 @@ export default function App() {
             onIouChange={setIouThreshold}
             onToggleExcludeImage={handleToggleExcludeImage}
             onRerunAi={() => void handleRerunAi()}
-            onExportClick={() => setExportPlaceholderNotice(true)}
+            onExportClick={() => setIsExportModalOpen(true)}
             onDismissStudioError={() => setStudioError(null)}
           />
         </Suspense>
+      ) : null}
+
+      {currentSession ? (
+        <ExportModal
+          isOpen={isExportModalOpen}
+          session={currentSession}
+          activeClasses={activeClasses}
+          filteredAnnotations={filteredAnnotations}
+          excludedImageIds={excludedImageIds}
+          onClose={() => setIsExportModalOpen(false)}
+        />
       ) : null}
 
       <ProcessingOverlay

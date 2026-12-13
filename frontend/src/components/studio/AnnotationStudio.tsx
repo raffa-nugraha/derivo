@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
 import type { DetectionBox, SessionResponse } from '../../types/derivo'
-import { filterDetections, type BBox } from '../../utils/nms'
+import type { BBox } from '../../utils/nms'
 import AnnotationCanvas, { type AnnotationCanvasHandle } from './AnnotationCanvas'
 import CanvasToolbar, { type CanvasToolMode } from './CanvasToolbar'
 import Filmstrip from './Filmstrip'
 import InspectorPanel from './InspectorPanel'
 import StudioSubBar from './StudioSubBar'
 
-const MAX_UNDO_SNAPSHOTS = 30
+const MAX_HISTORY_SNAPSHOTS = 30
 const MAX_CLASSES = 50
 
 interface AnnotationStudioProps {
   session: SessionResponse
   annotations: Record<string, DetectionBox[]>
+  filteredByImageId: Record<string, DetectionBox[]>
+  historyVersion: number
   activeClasses: string[]
   confidenceThreshold: number
   iouThreshold: number
   excludedImageIds: string[]
   isBackendReady: boolean
   isProcessing: boolean
+  isExportModalOpen: boolean
   studioError: string | null
   onAnnotationsChange: (nextAnnotations: Record<string, DetectionBox[]>) => void
   onActiveClassesChange: (nextClasses: string[]) => void
@@ -29,6 +32,12 @@ interface AnnotationStudioProps {
   onRerunAi: () => void
   onExportClick: () => void
   onDismissStudioError: () => void
+}
+
+interface HistoryState {
+  version: number
+  undo: Array<Record<string, DetectionBox[]>>
+  redo: Array<Record<string, DetectionBox[]>>
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -53,12 +62,15 @@ function cloneAnnotationsSnapshot(
 export default function AnnotationStudio({
   session,
   annotations,
+  filteredByImageId,
+  historyVersion,
   activeClasses,
   confidenceThreshold,
   iouThreshold,
   excludedImageIds,
   isBackendReady,
   isProcessing,
+  isExportModalOpen,
   studioError,
   onAnnotationsChange,
   onActiveClassesChange,
@@ -75,7 +87,21 @@ export default function AnnotationStudio({
   const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
   const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null)
   const [activeDrawClassIndex, setActiveDrawClassIndex] = useState<number>(0)
-  const [undoStack, setUndoStack] = useState<Array<Record<string, DetectionBox[]>>>([])
+  const [historyState, setHistoryState] = useState<HistoryState>({
+    version: historyVersion,
+    undo: [],
+    redo: [],
+  })
+
+  // Undo & Redo stacks reset cleanly whenever historyVersion changes (e.g., Re-run AI)
+  const undoStack = useMemo(
+    () => (historyState.version === historyVersion ? historyState.undo : []),
+    [historyState, historyVersion],
+  )
+  const redoStack = useMemo(
+    () => (historyState.version === historyVersion ? historyState.redo : []),
+    [historyState, historyVersion],
+  )
 
   const safeActiveIndex = Math.min(activeIndex, Math.max(0, session.images.length - 1))
   const activeImage = session.images[safeActiveIndex]
@@ -87,16 +113,6 @@ export default function AnnotationStudio({
 
   const excludedImageSet = useMemo(() => new Set(excludedImageIds), [excludedImageIds])
   const isActiveExcluded = activeImage ? excludedImageSet.has(activeImage.id) : false
-
-  // Compute filtered boxes for every image in the session instantaneously
-  const filteredByImageId = useMemo(() => {
-    const result: Record<string, DetectionBox[]> = {}
-    for (const img of session.images) {
-      const rawBoxes = annotations[img.id] ?? []
-      result[img.id] = filterDetections(rawBoxes, confidenceThreshold, iouThreshold)
-    }
-    return result
-  }, [annotations, confidenceThreshold, iouThreshold, session.images])
 
   const filteredCountsByImageId = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -133,18 +149,44 @@ export default function AnnotationStudio({
   const pushUndoAndUpdate = useCallback(
     (mutate: (current: Record<string, DetectionBox[]>) => Record<string, DetectionBox[]>) => {
       const snapshot = cloneAnnotationsSnapshot(annotations)
-      setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_SNAPSHOTS - 1)), snapshot])
+      setHistoryState((prev) => {
+        const currentUndo = prev.version === historyVersion ? prev.undo : []
+        return {
+          version: historyVersion,
+          undo: [...currentUndo.slice(-(MAX_HISTORY_SNAPSHOTS - 1)), snapshot],
+          redo: [],
+        }
+      })
       onAnnotationsChange(mutate(annotations))
     },
-    [annotations, onAnnotationsChange],
+    [annotations, historyVersion, onAnnotationsChange],
   )
 
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0) return
     const previousSnapshot = undoStack[undoStack.length - 1]
-    setUndoStack((prev) => prev.slice(0, -1))
+    const currentSnapshot = cloneAnnotationsSnapshot(annotations)
+
+    setHistoryState({
+      version: historyVersion,
+      undo: undoStack.slice(0, -1),
+      redo: [...redoStack.slice(-(MAX_HISTORY_SNAPSHOTS - 1)), currentSnapshot],
+    })
     onAnnotationsChange(previousSnapshot)
-  }, [onAnnotationsChange, undoStack])
+  }, [annotations, historyVersion, onAnnotationsChange, redoStack, undoStack])
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return
+    const nextSnapshot = redoStack[redoStack.length - 1]
+    const currentSnapshot = cloneAnnotationsSnapshot(annotations)
+
+    setHistoryState({
+      version: historyVersion,
+      undo: [...undoStack.slice(-(MAX_HISTORY_SNAPSHOTS - 1)), currentSnapshot],
+      redo: redoStack.slice(0, -1),
+    })
+    onAnnotationsChange(nextSnapshot)
+  }, [annotations, historyVersion, onAnnotationsChange, redoStack, undoStack])
 
   const handleSelectImageIndex = useCallback(
     (nextIndex: number) => {
@@ -276,23 +318,35 @@ export default function AnnotationStudio({
     [activeClasses, onActiveClassesChange],
   )
 
-  // Global Studio keyboard shortcuts (strictly ignored when typing inside form controls)
+  // Global Studio keyboard shortcuts (ignored inside form controls, during inference, or while Export modal is open)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isProcessing) return
+      if (isProcessing || isExportModalOpen) return
       if (isEditableElement(document.activeElement)) return
 
-      // Ctrl+Z / Cmd+Z -> Undo
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+      const lower = event.key.toLowerCase()
+      const hasPrimaryMod = event.ctrlKey || event.metaKey
+
+      // Redo: Ctrl+Y / Cmd+Y OR Ctrl+Shift+Z / Cmd+Shift+Z
+      if (
+        hasPrimaryMod &&
+        !event.altKey &&
+        ((lower === 'y' && !event.shiftKey) || (lower === 'z' && event.shiftKey))
+      ) {
+        event.preventDefault()
+        handleRedo()
+        return
+      }
+
+      // Undo: Ctrl+Z / Cmd+Z (without Shift)
+      if (hasPrimaryMod && !event.shiftKey && !event.altKey && lower === 'z') {
         event.preventDefault()
         handleUndo()
         return
       }
 
       // Ignore other modifier combinations
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-
-      const lower = event.key.toLowerCase()
+      if (hasPrimaryMod || event.altKey) return
 
       if (lower === 'v') {
         event.preventDefault()
@@ -353,7 +407,9 @@ export default function AnnotationStudio({
     handleNextImage,
     handlePrevImage,
     handleReassignBoxClass,
+    handleRedo,
     handleUndo,
+    isExportModalOpen,
     isProcessing,
   ])
 
@@ -406,6 +462,7 @@ export default function AnnotationStudio({
         <CanvasToolbar
           toolMode={toolMode}
           canUndo={undoStack.length > 0}
+          canRedo={redoStack.length > 0}
           hasSelectedBox={effectiveSelectedBoxId !== null}
           onSelectTool={(mode) => {
             setToolMode(mode)
@@ -417,6 +474,7 @@ export default function AnnotationStudio({
           onZoomOut={() => canvasRef.current?.zoomOut()}
           onResetView={() => canvasRef.current?.resetView()}
           onUndo={handleUndo}
+          onRedo={handleRedo}
           onDeleteSelected={() => {
             if (effectiveSelectedBoxId) {
               handleDeleteBox(effectiveSelectedBoxId)
@@ -449,8 +507,11 @@ export default function AnnotationStudio({
           />
         </main>
 
-        {/* C. Right Inspector Panel (330px) */}
+        {/* C. Right Inspector & Analytics Panel (330px) */}
         <InspectorPanel
+          images={session.images}
+          filteredByImageId={filteredByImageId}
+          excludedImageSet={excludedImageSet}
           activeClasses={activeClasses}
           activeDrawClassIndex={safeDrawClassIndex}
           classTotalCounts={classTotalCounts}

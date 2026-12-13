@@ -1,11 +1,16 @@
-import { useState } from 'react'
-import { BarChart3, Check, Plus, Trash2, X } from 'lucide-react'
-import type { DetectionBox } from '../../types/derivo'
+import { lazy, Suspense, useState } from 'react'
+import { Check, Plus, Trash2, X } from 'lucide-react'
+import type { DetectionBox, ImageMetadata } from '../../types/derivo'
 import { getClassColor } from '../../utils/colors'
+
+const AnalyticsTab = lazy(() => import('./AnalyticsTab'))
 
 const MAX_CLASSES = 50
 
 interface InspectorPanelProps {
+  images: ImageMetadata[]
+  filteredByImageId: Record<string, DetectionBox[]>
+  excludedImageSet: Set<string>
   activeClasses: string[]
   activeDrawClassIndex: number
   classTotalCounts: Record<number, number>
@@ -28,6 +33,9 @@ function sliderFillPercent(value: number, min: number, max: number): number {
 }
 
 export default function InspectorPanel({
+  images,
+  filteredByImageId,
+  excludedImageSet,
   activeClasses,
   activeDrawClassIndex,
   classTotalCounts,
@@ -422,22 +430,20 @@ export default function InspectorPanel({
           </section>
         </div>
       ) : (
-        /* Clean Neo-Brutalist Placeholder for Phase 6 Analytics Tab */
-        <div className="flex-1 p-5 flex flex-col items-center justify-center text-center gap-4 bg-surface">
-          <div className="w-full p-5 rounded-[6px] bg-surface-container border-2 border-outline shadow-[4px_4px_0px_#09090B] flex flex-col items-center gap-3">
-            <span className="w-12 h-12 rounded-[6px] bg-accent-sky border-2 border-outline shadow-[2px_2px_0px_#09090B] flex items-center justify-center text-on-accent-sky">
-              <BarChart3 className="w-6 h-6" aria-hidden="true" />
-            </span>
-            <div className="flex flex-col gap-1">
-              <span className="font-mono text-[12px] font-bold uppercase text-on-surface">
-                ANALYTICS • PHASE 6
-              </span>
-              <p className="font-body text-[13px] text-on-surface-variant leading-5">
-                Interactive Recharts class balance charts, confidence histograms, and dataset readiness metrics will be enabled in Phase 6.
-              </p>
+        <Suspense
+          fallback={
+            <div className="flex-1 p-5 flex items-center justify-center bg-surface font-mono text-[12px] font-bold uppercase text-on-surface-muted">
+              LOADING ANALYTICS...
             </div>
-          </div>
-        </div>
+          }
+        >
+          <AnalyticsTab
+            images={images}
+            filteredByImageId={filteredByImageId}
+            activeClasses={activeClasses}
+            excludedImageSet={excludedImageSet}
+          />
+        </Suspense>
       )}
     </aside>
   )

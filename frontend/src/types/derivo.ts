@@ -62,3 +62,21 @@ export type StagedDataSource =
   | { kind: 'images'; files: File[] }
   | { kind: 'video'; file: File; intervalSec: number; maxFrames: number }
   | { kind: 'sample'; sampleName: SampleName; title: string; imageCount: number }
+
+export interface ExportBox {
+  class_id: number
+  class_name: string
+  bbox: [number, number, number, number]
+  confidence: number
+  source: 'ai' | 'manual'
+}
+
+export interface ExportRequest {
+  classes: string[]
+  annotations: Record<string, ExportBox[]>
+  excluded_image_ids: string[]
+  train_ratio: number
+  include_empty: boolean
+  include_coco: boolean
+  seed?: number | null
+}

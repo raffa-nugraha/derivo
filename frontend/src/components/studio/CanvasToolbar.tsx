@@ -3,6 +3,7 @@ import {
   Minus,
   MousePointer2,
   Plus,
+  Redo2,
   SquareDashed,
   Trash2,
   Undo2,
@@ -13,24 +14,28 @@ export type CanvasToolMode = 'select' | 'draw'
 interface CanvasToolbarProps {
   toolMode: CanvasToolMode
   canUndo: boolean
+  canRedo: boolean
   hasSelectedBox: boolean
   onSelectTool: (mode: CanvasToolMode) => void
   onZoomIn: () => void
   onZoomOut: () => void
   onResetView: () => void
   onUndo: () => void
+  onRedo: () => void
   onDeleteSelected: () => void
 }
 
 export default function CanvasToolbar({
   toolMode,
   canUndo,
+  canRedo,
   hasSelectedBox,
   onSelectTool,
   onZoomIn,
   onZoomOut,
   onResetView,
   onUndo,
+  onRedo,
   onDeleteSelected,
 }: CanvasToolbarProps) {
   return (
@@ -137,6 +142,22 @@ export default function CanvasToolbar({
         }`}
       >
         <Undo2 className="w-[18px] h-[18px]" aria-hidden="true" />
+      </button>
+
+      {/* Redo */}
+      <button
+        type="button"
+        aria-label="Redo (Ctrl+Y / Ctrl+Shift+Z)"
+        title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
+        disabled={!canRedo}
+        onClick={onRedo}
+        className={`w-10 h-10 rounded-[6px] border-2 border-outline flex items-center justify-center transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          canRedo
+            ? 'bg-surface-container text-on-surface hover:bg-surface-container-high cursor-pointer'
+            : 'bg-surface-container-high text-on-surface-muted/50 cursor-not-allowed'
+        }`}
+      >
+        <Redo2 className="w-[18px] h-[18px]" aria-hidden="true" />
       </button>
 
       {/* Delete Selected Box */}
