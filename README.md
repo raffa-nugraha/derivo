@@ -11,6 +11,14 @@
 
 ---
 
+## Product Demo
+
+> 30-second walkthrough of the end-to-end workflow: zero-shot prompt setup, real-time client-side confidence filtering, manual bounding-box editing, class analytics, and Ultralytics-ready YOLO/COCO `.zip` export. *(Turn on sound for UI SFX.)*
+
+https://github.com/user-attachments/assets/15d846b6-1beb-4313-b05a-e5af3f20665a
+
+---
+
 ## Overview
 
 Building custom object detection models typically hits two immediate bottlenecks:
