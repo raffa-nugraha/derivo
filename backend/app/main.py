@@ -9,13 +9,15 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_NAME, MODEL_NAME, TEMP_SESSIONS_DIR
 from app.routers import export, inference, sessions
+from app.services import session_service
 from app.services.yolo_service import yolo_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize required directories and preload YOLOv8s-Worldv2 on startup."""
+    """Initialize directories, prune stale sessions, and preload YOLOv8s-Worldv2 on startup."""
     TEMP_SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
+    session_service.cleanup_stale_sessions()
     yolo_service.load_model()
     yield
 

@@ -4,6 +4,7 @@ import io
 import math
 import re
 import shutil
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -413,3 +414,31 @@ def get_session_images_dir(session_id: str) -> Path:
     if not images_dir.is_dir():
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' images directory not found.")
     return images_dir
+
+
+def cleanup_stale_sessions(max_age_hours: int = 24) -> int:
+    """Remove temporary session directories older than max_age_hours while preserving .gitkeep."""
+    if max_age_hours < 0 or not TEMP_SESSIONS_DIR.is_dir():
+        return 0
+
+    cutoff_epoch = time.time() - (max_age_hours * 3600)
+    removed_count = 0
+
+    for entry in TEMP_SESSIONS_DIR.iterdir():
+        if entry.name == ".gitkeep" or not entry.is_dir():
+            continue
+
+        try:
+            metadata_path = entry / "metadata.json"
+            reference_mtime = (
+                metadata_path.stat().st_mtime
+                if metadata_path.is_file()
+                else entry.stat().st_mtime
+            )
+            if reference_mtime < cutoff_epoch:
+                shutil.rmtree(entry, ignore_errors=True)
+                removed_count += 1
+        except OSError:
+            continue
+
+    return removed_count

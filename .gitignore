@@ -19,3 +19,6 @@ frontend/dist/
 # Environment configuration files
 .env
 .env.*
+
+desktop.ini
+Thumbs.db
