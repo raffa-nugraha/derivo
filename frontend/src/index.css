@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ============================================================================
+ * Derivo — Tech Neo-Brutalism Design System
+ * Extracted from Stitch project "DERIVO" (assets/canvas_node_node_12328844787350098402)
+ * Style: 80% neutral, 20% pop — flat colors, 2px solid #09090B borders,
+ * hard offset shadows (0px blur), Space Grotesk + JetBrains Mono typography.
+ * ============================================================================ */
+
+@theme {
+  /* Palette */
+  --color-primary: #FACC15;
+  --color-on-primary: #09090B;
+  --color-primary-hover: #EAB308;
+
+  --color-ink: #09090B;
+  --color-on-ink: #FFFFFF;
+
+  --color-accent-mint: #2DD4BF;
+  --color-on-accent-mint: #09090B;
+  --color-accent-sky: #60A5FA;
+  --color-on-accent-sky: #09090B;
+  --color-accent-coral: #FB7185;
+  --color-on-accent-coral: #09090B;
+
+  --color-surface: #F6F5F0;
+  --color-surface-container-low: #F6F5F0;
+  --color-surface-container: #FFFFFF;
+  --color-surface-container-high: #ECEAE2;
+
+  --color-on-surface: #09090B;
+  --color-on-surface-variant: #3F3F46;
+  --color-on-surface-muted: #52525B;
+
+  --color-outline: #09090B;
+  --color-outline-variant: #09090B;
+  --color-grid-line: #D5DBE3;
+
+  /* Typography */
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-headline: "Space Grotesk", "Inter", sans-serif;
+  --font-title: "Space Grotesk", "Inter", sans-serif;
+  --font-body: "Space Grotesk", "Inter", sans-serif;
+  --font-label: "Space Grotesk", "Inter", sans-serif;
+  --font-sans: "Space Grotesk", "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  /* Corner Radii */
+  --radius-sm: 4px;
+  --radius-default: 6px;
+  --radius-md: 8px;
+  --radius-full: 9999px;
+
+  /* Hard Offset Shadows (0px blur) */
+  --shadow-brutal: 4px 4px 0px #09090B;
+  --shadow-brutal-md: 3px 3px 0px #09090B;
+  --shadow-brutal-sm: 2px 2px 0px #09090B;
+  --shadow-brutal-hover: 5px 5px 0px #09090B;
+
+  /* Motion */
+  --ease-state-change: ease-out;
+}
+
+:root {
+  --derivo-surface: #F6F5F0;
+  --derivo-card: #FFFFFF;
+  --derivo-surface-high: #ECEAE2;
+  --derivo-ink: #09090B;
+  --derivo-ink-variant: #3F3F46;
+  --derivo-ink-muted: #52525B;
+  --derivo-yellow: #FACC15;
+  --derivo-yellow-hover: #EAB308;
+  --derivo-sky: #60A5FA;
+  --derivo-mint: #2DD4BF;
+  --derivo-coral: #FB7185;
+  --derivo-grid-line: #D5DBE3;
+  --derivo-border-width: 2px;
+  --derivo-shadow-lg: 4px 4px 0px #09090B;
+  --derivo-shadow-md: 3px 3px 0px #09090B;
+  --derivo-shadow-sm: 2px 2px 0px #09090B;
+  --derivo-radius-sm: 4px;
+  --derivo-radius-default: 6px;
+  --derivo-radius-md: 8px;
+  --derivo-transition: 120ms ease-out;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background-color: var(--derivo-surface);
+  color: var(--derivo-ink);
+  font-family: var(--font-body);
+}
+
+/* Subtle architectural graph-grid background matching Stitch canvas */
+.arch-grid-bg {
+  background-color: var(--derivo-surface);
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Core Neo-Brutalist border and hard offset shadow utilities */
+.brutal-border {
+  border: var(--derivo-border-width) solid var(--derivo-ink);
+}
+
+.brutal-shadow {
+  box-shadow: var(--derivo-shadow-lg);
+}
+
+.brutal-shadow-md {
+  box-shadow: var(--derivo-shadow-md);
+}
+
+.brutal-shadow-sm {
+  box-shadow: var(--derivo-shadow-sm);
+}
+
+.brutal-card {
+  background-color: var(--derivo-card);
+  border: var(--derivo-border-width) solid var(--derivo-ink);
+  border-radius: var(--derivo-radius-default);
+  box-shadow: var(--derivo-shadow-lg);
+}
+
+.brutal-button {
+  border: var(--derivo-border-width) solid var(--derivo-ink);
+  border-radius: var(--derivo-radius-default);
+  box-shadow: var(--derivo-shadow-md);
+  transition: background-color var(--derivo-transition), transform var(--derivo-transition),
+    box-shadow var(--derivo-transition);
+}
+
+.brutal-button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: var(--derivo-shadow-sm);
+}
+
+/* Crisp flat Neo-Brutalist indeterminate progress block */
+@keyframes derivo-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.brutal-progress-bar {
+  animation: derivo-progress-slide 1.3s linear infinite;
+}
+
+/* Tech Neo-Brutalism range slider matching Stitch Screen 02 */
+input[type="range"].nb-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border: 2px solid #09090B;
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].nb-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background: #FFFFFF;
+  border: 2px solid #09090B;
+  border-radius: 3px;
+  box-shadow: 2px 2px 0px #09090B;
+  cursor: pointer;
+}
+
+input[type="range"].nb-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  background: #FFFFFF;
+  border: 2px solid #09090B;
+  border-radius: 3px;
+  box-shadow: 2px 2px 0px #09090B;
+  cursor: pointer;
+}
